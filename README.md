@@ -1,106 +1,130 @@
-# Swoop Desktop
+# Swoop
 
-Swoop is an early desktop screen assistant for Windows and Linux. You choose a display and explicitly start capture. It can make one plain-language suggestion at a time. It never types, clicks, or scrolls unless you review that suggestion and press **Confirm this action**. The app hides before applying the confirmed step, then returns. A red **CAPTURING DESKTOP** indicator and Stop button stay visible while capture is active.
+A desktop assistant that **sees your whole screen — every window, not one browser tab — and does what you tell it by voice.**
 
-In the private GitHub repository, the full source is bundled in `swoop-source.zip`. Download and extract it, then follow the commands below. If you already have the extracted source folder, start at "Run from source".
+Say "scroll down", "switch to the invoice window", "open Chrome", "type hello", and it happens straight away. No confirmation dialogs. Nothing is sent anywhere: there is no account, no API key and no card.
 
-**Name:** Swoop is short and memorable, with the same quick, aerial feel as Skydive without reusing the linked project's name.
+![Swoop running: live view of the whole desktop, the voice command in the log, and the always-on-top "Swoop is watching" indicator](swoop-verification.png)
 
-Swoop is an independent implementation. It does not copy or bundle Freefall code and is not affiliated with Freefall or OpenAI.
+The screenshot above is a real run on Linux: the panel on the left is Swoop, the window on the right is a separate app, and Swoop scrolled it after a spoken command.
 
-![Swoop capturing a local test desktop with a single action proposal awaiting confirmation](swoop-working.png)
+---
 
-## What works in this prototype
+## Run it
 
-- Electron desktop app. Windows and Linux are the first targets.
-- Choose a screen from the app's screen list. Sharing a display includes all visible windows on that display. You can stop capture from the app at any time or press Escape while the app is focused.
-- The app captures only after you click **Start capture**. It displays a red status while active. It does not save screenshots or action history.
-- Offline rules work with no model, API key, payment, or network. They understand simple commands: `scroll down`, `scroll up`, `click 450, 300`, and `type hello`.
-- Optional vision suggestions through an Ollama model you run yourself. The default endpoint is local: `http://127.0.0.1:11434/api/chat`. The screenshot is sent only after you click Analyze. Remote endpoints require HTTPS and an extra confirmation.
-- One action per proposal. Clicks, scrolling and typing all wait for a separate on-screen confirmation. It does not press Enter or run a sequence. The action filter blocks other action types and password-like text.
-- Voice input through the built-in browser Speech Recognition API when Electron/Chromium supports it. It may use the browser's speech service; typed input is the fallback.
+You need [Node.js](https://nodejs.org) 20 or newer (free). Then, in the folder you unzipped:
 
-## Important limits
+**Windows** — double-click `run-windows.bat`, or in a terminal:
 
-- This is not audited security software. A desktop screenshot can include private information. Do not analyze password, banking, payment, private email or other sensitive screens.
-- A click can submit, send, delete, or pay if it lands on the wrong control. The screenshot shows the suggested click point and the app requires your confirmation, but it cannot reliably identify every high-risk UI. Review the screenshot and point carefully.
-- Typing goes to the previously focused desktop app after Swoop hides. Make sure the target window and text field are correct. Swoop never presses Enter, but a site may save text automatically.
-- Offline rules do not understand the screenshot. For vision, connect your own local Ollama vision model. No paid API key is supported or required.
-- Linux input control requires an X11 desktop and `xdotool`. Wayland capture may work, but input automation is not implemented for Wayland.
-- Windows capture and input are implemented but could not be exercised in this Linux environment. macOS support is not included in this first build.
-- The app is a desktop program, not a headless service. Hosting the GUI on a server does not make it a remote screen agent. You can run an Ollama model on a server you control, then explicitly configure Swoop to send screenshots there over HTTPS.
-
-## Hardware and software
-
-- Windows 10/11 or a Linux desktop with X11 for complete capture-and-input use. A monitor or desktop session is required. A microphone is optional.
-- A normal laptop/desktop is enough for offline rules. The local service does not need a GPU.
-- For vision suggestions, install Ollama and a vision-capable model. Model memory and speed depend on the model; check its own requirements. A GPU is optional but may speed up larger models.
-- Node.js 20+ and npm are needed to run from source. The built app does not need Node installed.
-- Linux input needs `xdotool` (`sudo apt install xdotool` on Debian/Ubuntu). The app does not request root access.
-
-## Run from source
-
-Install Node.js 20+ and Git. Clone the private repository, open a terminal in the folder, then run:
-
-```sh
+```
 npm install
-npm test
 npm start
 ```
 
-### Linux
+**Linux** (X11):
 
-```sh
-sudo apt install xdotool
+```
 npm install
-npm test
 npm start
 ```
 
-Start an X11 desktop session first. Click **Refresh**, choose a screen, press **Start capture**, and use **Analyze screen**. Keep the app open for the red capture indicator; the screenshot is refreshed with Swoop temporarily hidden.
+The first `npm install` downloads Electron once (about 100 MB) and needs internet. After that it runs offline.
 
-### Windows PowerShell
+## Using it
 
-```powershell
-npm install
-npm test
-npm start
+1. Press **Start seeing my screen**. A red **REC** badge appears in the panel and a small "Swoop is watching" bar floats on top of every window. Press **Stop** and both go away.
+2. Hold **Ctrl+Alt+Space** (or the big *Hold to talk* button), say the command, and let go. It listens for about 12 seconds at most and stops by itself when you go quiet.
+3. **Ctrl+Alt+X** stops everything at once: capture off, listening off, nothing pending.
+
+You can also type a command in the box at the bottom and press Enter.
+
+### What it understands
+
+| You say (English) | You say (Arabic) | It does |
+|---|---|---|
+| scroll down 5 | انزل تحت ٥ | scrolls the window under the mouse |
+| scroll up | اطلع فوق | scrolls up |
+| switch to Chrome | روح لنافذة كروم | brings that window to the front |
+| open calculator | افتح الحاسبة | opens the app |
+| type hello world | اكتب hello world | types into whatever has focus |
+| press ctrl+t | دوس ctrl+t | presses the key combo |
+| click at 640 300 | دوس عند ٦٤٠ ٣٠٠ | clicks that point on screen |
+| delete /home/me/old.txt | امسح /home/me/old.txt | deletes it — but see the undo bin below |
+| undo | رجّع | puts the last deleted/overwritten thing back |
+| stop | قف | stops everything |
+
+Anything it does not recognise is refused and shown as *blocked* in the log. It does not guess.
+
+### Safety, without asking you every time
+
+You said no confirmation dialogs, so there are none. Instead:
+
+- **Always-visible Stop**, plus the **Ctrl+Alt+X** global hotkey that kills capture and pending actions even when Swoop is behind another window.
+- **Live action log** — every action appears in the panel as it runs, with the exact words it heard.
+- **30-second undo bin** — deletes and file overwrites are kept for 30 seconds with an **Undo** button on the log line. After 30 seconds the copy is purged.
+- **Capture is opt-in** and can be switched off at any moment. Nothing is recorded to disk and no screenshot is ever uploaded.
+- **Fixed allowlist** — the program can only scroll, click, type, press keys, switch windows, open apps, and delete/overwrite files (through the undo bin). It cannot run shell commands, install anything, or reach the network.
+
+## Voice setup
+
+Swoop picks the best engine it can find on your machine:
+
+| Machine | Engine | Notes |
+|---|---|---|
+| Windows 10/11 | Built into Windows | Free, offline, nothing to install. Recognises the languages installed in Windows. English works out of the box; for Arabic add the Arabic speech language pack in Windows Settings → Time & language → Language. |
+| Linux, or better Arabic accuracy on Windows | `whisper.cpp` | Free and offline. See below. |
+| Neither | the text box | Still fully usable, just typed instead of spoken. |
+
+### Adding whisper.cpp (free, offline, understands Egyptian Arabic well)
+
+1. Download a release from <https://github.com/ggerganov/whisper.cpp/releases> and a model file, for example `ggml-base.bin` or `ggml-small.bin` (smaller = faster, bigger = more accurate).
+2. Create `~/.swoop/config.json` (`C:\Users\<you>\.swoop\config.json` on Windows):
+
+```json
+{
+  "whisperBin": "/full/path/to/whisper-cli",
+  "whisperModel": "/full/path/to/ggml-small.bin"
+}
 ```
 
-The app uses Windows input APIs through a fixed PowerShell helper. Do not run Swoop as Administrator. Windows capture/input still needs testing on an actual Windows machine.
+On Windows use `whisper-cli.exe` and double backslashes in the paths, or forward slashes.
 
-## Prepare a runnable desktop folder
+### Optional local model
 
-For a folder that includes the Electron runtime and does not need Node installed on the target laptop, run:
+If you ever install [Ollama](https://ollama.com) (free, local, no card), Swoop keeps working exactly the same; the rules engine is the default and needs nothing. No cloud model, no key.
 
-```sh
-npm run package:folder
+## What was actually tested
+
+Tested for real on Linux (X11), in a virtual display:
+
+- It captured the whole desktop (all three windows on screen) and showed the live view in the panel.
+- A spoken command went in as real audio, was turned into text, and **scrolled a different application's window** (scroll position 0 → 480).
+- It **switched focus** to that window, and **clicked** at a screen coordinate.
+- It **deleted a file**, showed *Undo 30s*, and the Undo button put the file back with its contents.
+- The **Ctrl+Alt+X** global hotkey stopped capture and listening.
+- 22 automated tests pass (`npm test`).
+
+Not tested here, and you should know it:
+
+- **Windows was not run.** The Windows input and speech scripts are written and reviewed but never executed on a Windows machine. Treat the first Windows run as a test.
+- **No real microphone in the test machine**, so speech recognition itself was exercised with recorded audio fed through the same code path, not by talking to it. The first time you speak to it on your own machine is the real test.
+- **Wayland on Linux** is not supported by the input path; use an X11 session (the default on most distros, and you can pick "Xorg" at the login screen).
+
+## Running it on a server later
+
+The app is a normal desktop program, so it needs a desktop session. On the old Lenovo you want to turn into a server, run it inside the graphical session (or over VNC / X11 forwarding). It does not need a GPU and stays under about 300 MB of RAM.
+
+## Files
+
+```
+main.js            app window, capture loop, action log, hotkeys, undo wiring
+src/planner.js     turns a sentence into actions (English + Egyptian Arabic)
+src/actions.js     the allowlist and the per-platform input code
+src/trash.js       the 30-second undo bin
+src/speech.js      Windows speech / whisper.cpp / audio handling
+renderer/          the panel and the floating "watching" indicator
+scripts/           win-input.ps1, win-speech.ps1 (Windows)
+test/              22 automated tests
 ```
 
-On Linux, run `dist/Swoop/Swoop`. On Windows, run `dist\\Swoop\\Swoop.exe`. The output is a portable app folder, not an installer. Move or copy the whole folder together. Linux still needs `xdotool` and an X11 session. This script only packages Windows or Linux when run on that same operating system; the Windows folder has not been runtime-tested in this environment.
-
-## Optional local vision model
-
-Install Ollama and a vision-capable model using Ollama's official instructions. Start the local Ollama service, open Swoop, select **Ollama vision model**, and use the model name shown by `ollama list`. The default endpoint is local. No API key or paid service is involved.
-
-Swoop sends the screenshot and your request to the configured Ollama endpoint only after you click **Analyze screen**. For any endpoint outside your own computer, use HTTPS, select the remote-consent checkbox, and make sure it is behind a private network or access control. Do not expose an unauthenticated model server to the internet.
-
-## Server use
-
-The screen capture and input control must run on the laptop with an active desktop session. The app cannot run its GUI headlessly as a screen agent on a server. If you want a model on your own server, host Ollama there behind HTTPS/private access, then configure that endpoint in Swoop. Screenshots leave the laptop only after Analyze and go to that endpoint.
-
-## Safety design
-
-- Capture requires a start click and stays visibly marked; Stop ends it.
-- A proposal contains one action. The main process stores it in memory and requires a one-time confirmation token. The token expires after 90 seconds and is discarded after use or cancel.
-- The main process independently checks action type, coordinates, text length, and blocked input before using OS automation.
-- No automatic sequences, Enter key, browser session capture, credentials, app logins, telemetry, screenshot files, or stored prompts.
-- Model output and all screen content are treated as untrusted. The action allowlist is enforced again outside the renderer.
-
-## Tests
-
-```sh
-npm test
-```
-
-Tests cover offline suggestions and action validation. They do not replace real Windows/Wayland testing or a security audit.
+MIT licensed. Written from scratch; no code from any other project.
