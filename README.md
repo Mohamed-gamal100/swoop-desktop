@@ -99,7 +99,26 @@ Swoop checks what your machine can actually do at start-up and says so in the lo
 
 Windows speech is reported, not assumed: at start-up Swoop asks the Windows engine which languages it has, whether it can open a microphone, and logs the answer. If the microphone is blocked by Windows privacy settings, that appears in the log as a sentence instead of a button that silently does nothing.
 
-### Adding whisper.cpp (free, offline, understands Egyptian Arabic well)
+### Arabic voice on Windows: one click
+
+Double-click **`setup-arabic-voice.bat`** in the Swoop folder. It:
+
+- downloads whisper.cpp (release v1.9.2, the 64-bit Windows build) and a speech model that understands Arabic,
+- puts both in `%USERPROFILE%\.swoop\whisper` (about 490 MB with the default model),
+- writes `%USERPROFILE%\.swoop\config.json` for you, keeping whatever else is already in that file,
+- checks that the program really starts and transcribes, and prints the whisper.cpp version it found.
+
+It needs internet once, takes a few minutes, asks for no admin rights, and writes nothing outside your own user folder. Then start Swoop again with `run-windows.bat`. The first lines of the log should say `Microphone: whisper.cpp`.
+
+| Command | Model | Download | Notes |
+|---|---|---|---|
+| `setup-arabic-voice.bat` | `ggml-small.bin` | 465 MB | the default, and the accuracy to use for Arabic |
+| `setup-arabic-voice.bat small-q5_1` | `ggml-small-q5_1.bin` | 181 MB | smaller download, slightly less accurate |
+| `setup-arabic-voice.bat base` | `ggml-base.bin` | 141 MB | fastest, noticeably rougher on Egyptian Arabic |
+
+If Windows is missing the Microsoft Visual C++ runtime that whisper.cpp needs, the script stops before the big download and gives you the one Microsoft link to install it. Everything else it needs, it brings with it.
+
+### Adding whisper.cpp by hand (free, offline, understands Egyptian Arabic well)
 
 1. Download a release from <https://github.com/ggerganov/whisper.cpp/releases> and a model file, for example `ggml-base.bin` or `ggml-small.bin` (smaller = faster, bigger = more accurate).
 2. Create `~/.swoop/config.json` (`C:\Users\<you>\.swoop\config.json` on Windows):
@@ -133,8 +152,13 @@ Not tested, and you should know it:
 - **Windows has never been run.** The Windows input and speech code has been read line by line and repaired (see the list below), but no one has executed it on a Windows machine yet. The first run on yours is the real test, and the app now prints what it is doing so a failure is visible.
 - **No real microphone on the test machine**, so speech recognition was exercised with recorded audio through the same code path, not by talking to it.
 - **Wayland on Linux** is not supported by the input path; use an X11 session (the default on most distros, and you can pick "Xorg" at the login screen).
+- **The one-click Arabic setup has not run on Windows.** Its PowerShell script was dry-run on Linux: the download, the unpack, the config write and the JSON read-back ran for real against the live whisper.cpp release and model, and the same argument line was run against the downloaded model. The parts only Windows can exercise are the `.bat` launcher, the Visual C++ check and the start of `whisper-cli.exe`.
 
-### Windows fixes in this version
+### New in v0.2.2
+
+- `setup-arabic-voice.bat` and `setup-arabic-voice.ps1`: the one-click Arabic voice setup described above. No other code changed.
+
+### Windows fixes in v0.2.1
 
 These were all found by reading the code, since there is no Windows machine here:
 
@@ -170,6 +194,8 @@ renderer/          the panel and the floating "watching" indicator
 scripts/           win-input.ps1, win-speech.ps1 (Windows)
 test/              30 automated tests
 run-windows.bat    Windows launcher (checks Node.js, installs, starts, reports errors)
+setup-arabic-voice.bat  one-click Arabic voice setup for Windows (whisper.cpp + model)
+setup-arabic-voice.ps1  what that .bat runs: downloads, configures, verifies
 ```
 
 MIT licensed. Written from scratch; no code from any other project.
